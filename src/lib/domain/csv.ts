@@ -84,6 +84,7 @@ function normalizeRiskTier(raw: string): RiskTier {
 export interface ParsedLedgerBatch {
   accounts: ArAccount[];
   invoices: ArInvoice[];
+  suggestedTrailing90DaySalesCents: number;
 }
 
 export function parseArLedgerCsv(csvText: string): ParsedLedgerBatch {
@@ -136,7 +137,8 @@ export function parseArLedgerCsv(csvText: string): ParsedLedgerBatch {
   const summaryIdx = col(["line_summary", "description", "notes"]);
 
   const accountMap = new Map<string, ArAccount>();
-  const invoices: ArInvoice[] = [];
+  const invoiceMap = new Map<string, ArInvoice>();
+  let totalBatchInvoiceAmountCents = 0;
 
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
@@ -197,6 +199,7 @@ export function parseArLedgerCsv(csvText: string): ParsedLedgerBatch {
         unappliedCreditCents: 0,
         holdOverride: null,
         controllerSignoff: null,
+        amCoapproval: null,
         latestDunningDraft: null,
       });
     } else {
@@ -209,8 +212,20 @@ export function parseArLedgerCsv(csvText: string): ParsedLedgerBatch {
       );
     }
 
-    invoices.push({
-      id: `inv-csv-${i}-${invoiceNumber.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    const invoiceSlug = invoiceNumber
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 32);
+    const deterministicId = `inv-${accountSlug || "acct"}-${invoiceSlug || i}`;
+    const dedupKey = `${accountId}::${invoiceNumber.toUpperCase()}`;
+
+    if (!invoiceMap.has(dedupKey)) {
+      totalBatchInvoiceAmountCents += invoiceAmountCents;
+    }
+
+    invoiceMap.set(dedupKey, {
+      id: deterministicId,
       accountId,
       invoiceNumber,
       issueDate,
@@ -225,7 +240,11 @@ export function parseArLedgerCsv(csvText: string): ParsedLedgerBatch {
 
   return {
     accounts: Array.from(accountMap.values()),
-    invoices,
+    invoices: Array.from(invoiceMap.values()),
+    suggestedTrailing90DaySalesCents: Math.max(
+      totalBatchInvoiceAmountCents * 2,
+      10_000_00
+    ),
   };
 }
 

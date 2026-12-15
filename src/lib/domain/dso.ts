@@ -5,6 +5,7 @@ import {
   InstallmentPlan,
 } from "../storage/types";
 import { evaluateInvoice, parseUtcDateMs } from "./aging";
+import { sumPlanTranchesCents } from "./installments";
 import { EvaluatedAccountSummary, evaluateAccountSafetyHold } from "./safety-hold";
 
 export interface RunwayWindowPoint {
@@ -14,7 +15,6 @@ export interface RunwayWindowPoint {
   installmentCents: number;
   totalProjectedCents: number;
   cumulativeProjectedCents: number;
-  heldDeferredCents: number;
 }
 
 export interface AgingBucketSummary {
@@ -43,6 +43,8 @@ export interface TreasuryForecastSummary {
   projected30dInflowCents: number;
   projected60dInflowCents: number;
   scheduledInstallment60dCents: number;
+  overdueInstallmentTrancheCount: number;
+  overdueInstallmentCents: number;
   runwayWindows: RunwayWindowPoint[];
   bucketDistribution: AgingBucketSummary[];
   accountSummaries: EvaluatedAccountSummary[];
@@ -117,7 +119,9 @@ export function evaluateWorkspaceTreasury(
 
   const activePlansByAccount = new Map<string, InstallmentPlan>();
   for (const plan of state.installmentPlans) {
-    activePlansByAccount.set(plan.accountId, plan);
+    if (plan.status !== "COMPLETED" && sumPlanTranchesCents(plan) > 0) {
+      activePlansByAccount.set(plan.accountId, plan);
+    }
   }
 
   let totalOpenArCents = 0;
@@ -161,7 +165,6 @@ export function evaluateWorkspaceTreasury(
       installmentCents: 0,
       totalProjectedCents: 0,
       cumulativeProjectedCents: 0,
-      heldDeferredCents: 0,
     },
     {
       id: "D16_30",
@@ -170,7 +173,6 @@ export function evaluateWorkspaceTreasury(
       installmentCents: 0,
       totalProjectedCents: 0,
       cumulativeProjectedCents: 0,
-      heldDeferredCents: 0,
     },
     {
       id: "D31_45",
@@ -179,7 +181,6 @@ export function evaluateWorkspaceTreasury(
       installmentCents: 0,
       totalProjectedCents: 0,
       cumulativeProjectedCents: 0,
-      heldDeferredCents: 0,
     },
     {
       id: "D46_60",
@@ -188,7 +189,6 @@ export function evaluateWorkspaceTreasury(
       installmentCents: 0,
       totalProjectedCents: 0,
       cumulativeProjectedCents: 0,
-      heldDeferredCents: 0,
     },
   ];
 
@@ -216,8 +216,23 @@ export function evaluateWorkspaceTreasury(
     const disputedExpected = Math.round(
       inv.cappedDisputedCents * state.policy.weights.DISPUTED
     );
-    const undisputedExpected = Math.round(inv.undisputedBalanceCents * bucketWeight);
-    const totalExpected = disputedExpected + undisputedExpected;
+
+    // Scale down regular bucket expectation proportionally when an active
+    // installment plan already covers undisputed receivables on this account.
+    const plan = activePlansByAccount.get(inv.accountId);
+    let uncoveredRatio = 1;
+    if (plan && accSummary && accSummary.undisputedBalanceCents > 0) {
+      const remainingPlanPrincipal = sumPlanTranchesCents(plan);
+      uncoveredRatio = Math.max(
+        0,
+        1 - remainingPlanPrincipal / accSummary.undisputedBalanceCents
+      );
+    }
+
+    const undisputedExpected = Math.round(
+      inv.undisputedBalanceCents * bucketWeight * uncoveredRatio
+    );
+    const totalExpected = disputedExpected + Math.round(inv.undisputedBalanceCents * bucketWeight);
 
     const bucketEntry = bucketStats.get(inv.bucket);
     if (bucketEntry) {
@@ -226,79 +241,70 @@ export function evaluateWorkspaceTreasury(
       bucketEntry.weightedExpectedCents += totalExpected;
     }
 
-    // If this account has an active installment plan covering overdue balance,
-    // route that covered portion through contracted tranche dates rather than
-    // double-counting it in regular bucket curves.
-    const plan = activePlansByAccount.get(inv.accountId);
-    const isCoveredByPlan = Boolean(plan && inv.dpd > 0);
-    if (isCoveredByPlan) {
-      continue;
-    }
-
-    if (hasActiveP1Hold) {
-      const deferredShare = Math.round(
-        undisputedExpected * state.policy.p1DeferralShare
-      );
-      const nearTermShare = undisputedExpected - deferredShare;
-      windows[1].baseWeightedCents += nearTermShare;
-      windows[2].baseWeightedCents += Math.round(deferredShare * 0.6);
-      windows[3].baseWeightedCents +=
-        deferredShare - Math.round(deferredShare * 0.6);
-      windows[0].heldDeferredCents += Math.round(inv.remainingBalanceCents * 0.5);
-      windows[1].heldDeferredCents +=
-        inv.remainingBalanceCents - Math.round(inv.remainingBalanceCents * 0.5);
-    } else if (inv.bucket === "CURRENT") {
-      const daysUntil = inv.daysUntilDue;
-      const idx = mapDaysOffsetToWindow(daysUntil);
-      if (idx !== null) {
-        windows[idx].baseWeightedCents += undisputedExpected;
+    if (undisputedExpected > 0) {
+      if (hasActiveP1Hold) {
+        const deferredShare = Math.round(
+          undisputedExpected * state.policy.p1DeferralShare
+        );
+        const nearTermShare = undisputedExpected - deferredShare;
+        windows[1].baseWeightedCents += nearTermShare;
+        windows[2].baseWeightedCents += Math.round(deferredShare * 0.6);
+        windows[3].baseWeightedCents +=
+          deferredShare - Math.round(deferredShare * 0.6);
+      } else if (inv.bucket === "CURRENT") {
+        const idx = mapDaysOffsetToWindow(inv.daysUntilDue);
+        if (idx !== null) {
+          windows[idx].baseWeightedCents += undisputedExpected;
+        } else {
+          // Invoice due beyond 60 days stays outside the 60-day runway
+        }
+      } else if (inv.bucket === "D1_30") {
+        const w1 = Math.round(undisputedExpected * 0.62);
+        windows[0].baseWeightedCents += w1;
+        windows[1].baseWeightedCents += undisputedExpected - w1;
+      } else if (inv.bucket === "D31_60") {
+        const w1 = Math.round(undisputedExpected * 0.35);
+        const w2 = Math.round(undisputedExpected * 0.45);
+        windows[0].baseWeightedCents += w1;
+        windows[1].baseWeightedCents += w2;
+        windows[2].baseWeightedCents += undisputedExpected - w1 - w2;
+      } else if (inv.bucket === "D61_90") {
+        const w2 = Math.round(undisputedExpected * 0.45);
+        const w3 = Math.round(undisputedExpected * 0.35);
+        windows[1].baseWeightedCents += w2;
+        windows[2].baseWeightedCents += w3;
+        windows[3].baseWeightedCents += undisputedExpected - w2 - w3;
       } else {
-        windows[3].baseWeightedCents += Math.round(undisputedExpected * 0.4);
+        const w3 = Math.round(undisputedExpected * 0.4);
+        windows[2].baseWeightedCents += w3;
+        windows[3].baseWeightedCents += undisputedExpected - w3;
       }
-    } else if (inv.bucket === "D1_30") {
-      const w1 = Math.round(undisputedExpected * 0.62);
-      windows[0].baseWeightedCents += w1;
-      windows[1].baseWeightedCents += undisputedExpected - w1;
-    } else if (inv.bucket === "D31_60") {
-      const w1 = Math.round(undisputedExpected * 0.35);
-      const w2 = Math.round(undisputedExpected * 0.45);
-      windows[0].baseWeightedCents += w1;
-      windows[1].baseWeightedCents += w2;
-      windows[2].baseWeightedCents += undisputedExpected - w1 - w2;
-    } else if (inv.bucket === "D61_90") {
-      const w2 = Math.round(undisputedExpected * 0.45);
-      const w3 = Math.round(undisputedExpected * 0.35);
-      windows[1].baseWeightedCents += w2;
-      windows[2].baseWeightedCents += w3;
-      windows[3].baseWeightedCents += undisputedExpected - w2 - w3;
-    } else {
-      // D90_PLUS settles slowly across Days 31-60 pending controller signoff
-      const w3 = Math.round(undisputedExpected * 0.4);
-      windows[2].baseWeightedCents += w3;
-      windows[3].baseWeightedCents += undisputedExpected - w3;
     }
 
-    // Disputed lines settle later (Days 31-60) after resolution
+    // Disputed lines settle later (Days 31-60) after dispute resolution.
     if (disputedExpected > 0) {
       const dw3 = Math.round(disputedExpected * 0.5);
       windows[2].baseWeightedCents += dw3;
       windows[3].baseWeightedCents += disputedExpected - dw3;
-      windows[0].heldDeferredCents += Math.round(inv.cappedDisputedCents * 0.5);
-      windows[1].heldDeferredCents +=
-        inv.cappedDisputedCents - Math.round(inv.cappedDisputedCents * 0.5);
     }
   }
 
   let scheduledInstallment60dCents = 0;
+  let overdueInstallmentTrancheCount = 0;
+  let overdueInstallmentCents = 0;
+
   for (const plan of state.installmentPlans) {
+    if (plan.status === "COMPLETED") continue;
     const reliability = plan.status === "APPROVED" ? 0.94 : 0.82;
     for (const tranche of plan.tranches) {
       if (tranche.paid) continue;
       const dueMs = parseUtcDateMs(tranche.dueDate);
-      const offsetDays = Math.max(
-        1,
-        Math.ceil((dueMs - asOfMs) / MS_PER_DAY)
-      );
+      const rawOffsetDays = Math.ceil((dueMs - asOfMs) / MS_PER_DAY);
+      if (rawOffsetDays <= 0) {
+        overdueInstallmentTrancheCount += 1;
+        overdueInstallmentCents += tranche.amountCents;
+      }
+      const offsetDays = Math.max(1, rawOffsetDays);
       const idx = mapDaysOffsetToWindow(offsetDays);
       const weightedTranche = Math.round(tranche.amountCents * reliability);
       if (idx !== null) {
@@ -388,6 +394,8 @@ export function evaluateWorkspaceTreasury(
     projected30dInflowCents,
     projected60dInflowCents,
     scheduledInstallment60dCents,
+    overdueInstallmentTrancheCount,
+    overdueInstallmentCents,
     runwayWindows: windows,
     bucketDistribution,
     accountSummaries,

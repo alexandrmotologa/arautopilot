@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { TrendingDown } from "lucide-react";
+import { ShieldAlert, TrendingDown } from "lucide-react";
 import { formatUsdCompact, formatUsdCents } from "@/lib/domain/aging";
 import { TreasuryForecastSummary } from "@/lib/domain/dso";
 
@@ -21,7 +21,7 @@ export function WeightedRunwayChart({
 
   const maxTotal = Math.max(
     1,
-    ...visibleWindows.map((w) => w.totalProjectedCents + w.heldDeferredCents)
+    ...visibleWindows.map((w) => w.totalProjectedCents)
   );
 
   const horizonInflowCents =
@@ -120,7 +120,6 @@ export function WeightedRunwayChart({
           {visibleWindows.map((win) => {
             const basePct = Math.round((win.baseWeightedCents / maxTotal) * 100);
             const instPct = Math.round((win.installmentCents / maxTotal) * 100);
-            const heldPct = Math.round((win.heldDeferredCents / maxTotal) * 100);
 
             return (
               <div key={win.id} className="space-y-1.5">
@@ -139,40 +138,30 @@ export function WeightedRunwayChart({
                 <div
                   className="flex h-6 w-full overflow-hidden rounded-md border border-[#E7E5E4] bg-[#FCFBF7]"
                   role="img"
-                  aria-label={`${win.label}: ${formatUsdCents(win.baseWeightedCents)} base weighted, ${formatUsdCents(win.installmentCents)} installment tranches`}
+                  aria-label={`${win.label}: ${formatUsdCents(win.baseWeightedCents)} weighted open receivables, ${formatUsdCents(win.installmentCents)} installment tranches`}
                 >
                   {basePct > 0 && (
                     <div
                       style={{ width: `${Math.max(basePct, 3)}%` }}
                       className="h-full bg-[#047857] transition-all duration-300"
-                      title={`Weighted Invoices: ${formatUsdCents(win.baseWeightedCents)}`}
+                      title={`Weighted Open AR: ${formatUsdCents(win.baseWeightedCents)}`}
                     />
                   )}
                   {instPct > 0 && (
                     <div
                       style={{ width: `${Math.max(instPct, 3)}%` }}
                       className="h-full bg-[#CA8A04] transition-all duration-300"
-                      title={`Scheduled Installments: ${formatUsdCents(win.installmentCents)}`}
-                    />
-                  )}
-                  {heldPct > 0 && (
-                    <div
-                      style={{ width: `${Math.max(heldPct, 2)}%` }}
-                      className="h-full bg-[#D6D3D1] transition-all duration-300"
-                      title={`Deferred under P1/Dispute Hold: ${formatUsdCents(win.heldDeferredCents)}`}
+                      title={`Contracted Installments: ${formatUsdCents(win.installmentCents)}`}
                     />
                   )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono-tabular text-[#57534E]">
-                  <span>Base {formatUsdCents(win.baseWeightedCents)}</span>
+                  <span>Weighted AR {formatUsdCents(win.baseWeightedCents)}</span>
                   {win.installmentCents > 0 && (
                     <span className="text-[#854D0E] font-medium">
                       Installments {formatUsdCents(win.installmentCents)}
                     </span>
-                  )}
-                  {win.heldDeferredCents > 0 && (
-                    <span>Deferred/Hold {formatUsdCents(win.heldDeferredCents)}</span>
                   )}
                 </div>
               </div>
@@ -181,18 +170,23 @@ export function WeightedRunwayChart({
         </div>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-[#E7E5E4] pt-3 text-xs text-[#57534E]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-[#047857] shrink-0" />
-          <span>Weighted Open AR</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-[#CA8A04] shrink-0" />
-          <span>Installment Tranches</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-[#D6D3D1] shrink-0" />
-          <span>P1 / Dispute Deferred</span>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E7E5E4] pt-3 text-xs text-[#57534E]">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-[#047857] shrink-0" />
+            <span>Weighted Open AR</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-[#CA8A04] shrink-0" />
+            <span>Contracted Installments</span>
+          </span>
+        </div>
+
+        <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[#854D0E] font-medium">
+          <ShieldAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+          <span>
+            Held Exposure: {formatUsdCents(treasury.heldByP1OrDisputeCents)}
+          </span>
         </span>
       </div>
     </section>

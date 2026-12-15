@@ -291,6 +291,15 @@ function InstallmentForecastWorkbench() {
         </section>
 
         <div className="lg:col-span-7 space-y-5 min-w-0">
+          {treasury.overdueInstallmentTrancheCount > 0 && (
+            <div className="rounded-lg border border-[#CA8A04]/45 bg-[#FEF3C7] px-4 py-2.5 text-xs font-medium text-[#854D0E]">
+              {treasury.overdueInstallmentTrancheCount} installment tranche(s) totaling{" "}
+              <strong className="font-mono-tabular">
+                {formatUsdCents(treasury.overdueInstallmentCents)}
+              </strong>{" "}
+              are past due as of {workspace.asOfDate}.
+            </div>
+          )}
           <WeightedRunwayChart
             treasury={treasury}
             asOfDate={workspace.asOfDate}
@@ -315,7 +324,12 @@ function InstallmentForecastWorkbench() {
                       {plan.companyName}
                     </p>
                     <p className="font-mono-tabular text-xs text-[#57534E]">
-                      {formatUsdCents(plan.targetBalanceCents)} &bull; {plan.status}
+                      {formatUsdCents(plan.targetBalanceCents)} &bull;{" "}
+                      {plan.status === "COMPLETED"
+                        ? "Completed"
+                        : plan.status === "APPROVED"
+                          ? "Approved"
+                          : "Proposed"}
                     </p>
                   </div>
 

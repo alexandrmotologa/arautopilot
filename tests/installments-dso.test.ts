@@ -5,6 +5,7 @@ import {
   evaluateWorkspaceTreasury,
 } from "../src/lib/domain/dso";
 import { buildInstallmentTranches } from "../src/lib/domain/installments";
+import { applyWorkspaceMutation } from "../src/lib/storage/local-store";
 
 describe("installment tranches and DSO cashflow engine", () => {
   it("splits odd cent balances cleanly across 3 tranches with zero penny drift", () => {
@@ -44,5 +45,38 @@ describe("installment tranches and DSO cashflow engine", () => {
       treasury.projected30dDsoDropDays
     );
     expect(treasury.runwayWindows).toHaveLength(4);
+  });
+
+  it("marks installment plan COMPLETED when all tranches are paid and blocks unapproved AM release", () => {
+    let state = createSeedState();
+    state = applyWorkspaceMutation(state, {
+      type: "mark_tranche_paid",
+      planId: "plan-kestrel-01",
+      trancheIndex: 1,
+      actorName: "Controller",
+    });
+    state = applyWorkspaceMutation(state, {
+      type: "mark_tranche_paid",
+      planId: "plan-kestrel-01",
+      trancheIndex: 2,
+      actorName: "Controller",
+    });
+    state = applyWorkspaceMutation(state, {
+      type: "mark_tranche_paid",
+      planId: "plan-kestrel-01",
+      trancheIndex: 3,
+      actorName: "Controller",
+    });
+
+    const plan = state.installmentPlans.find((p) => p.id === "plan-kestrel-01")!;
+    expect(plan.status).toBe("COMPLETED");
+
+    expect(() =>
+      applyWorkspaceMutation(state, {
+        type: "release_dunning_notice",
+        accountId: "acc-meridian",
+        actorName: "Controller",
+      })
+    ).toThrow(/Account Manager co-approval is required/);
   });
 });

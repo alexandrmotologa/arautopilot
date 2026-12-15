@@ -138,6 +138,39 @@ function sanitizeGeneratedText(text: string): string {
   return text.replace(/[\u2014\u2013]/g, "-").trim();
 }
 
+export function verifyDunningDraftGrounding(
+  subject: string,
+  body: string,
+  summary: EvaluatedAccountSummary
+): void {
+  const combined = `${subject}\n${body}`;
+  const allowedInvoices = new Set(
+    summary.invoices.map((i) => i.invoiceNumber.trim().toUpperCase())
+  );
+  const citedMatches = combined.match(/\bINV-[A-Z0-9-]+\b/gi) ?? [];
+  for (const token of citedMatches) {
+    if (!allowedInvoices.has(token.toUpperCase())) {
+      throw new Error(
+        `Draft cited unrecognized invoice '${token}' outside account ledger.`
+      );
+    }
+  }
+
+  if (summary.primarySafetyHold === "HOLD_ACTIVE_P1_INCIDENT") {
+    const lower = combined.toLowerCase();
+    const mentionsAmOrHold =
+      lower.includes(summary.account.accountManager.toLowerCase()) ||
+      lower.includes("p1") ||
+      lower.includes("hold_active_p1_incident") ||
+      lower.includes("paused");
+    if (!mentionsAmOrHold) {
+      throw new Error(
+        "P1-held account draft did not preserve internal P1 pause context."
+      );
+    }
+  }
+}
+
 async function callGemini(
   apiKey: string,
   prompt: string
@@ -264,14 +297,17 @@ export async function generateToneSafeDunningDraft(
 
     const parsedJson = extractJsonObject(raw.text);
     const validated = LlmDunningOutputSchema.parse(parsedJson);
+    const cleanSubject = sanitizeGeneratedText(validated.subject);
+    const cleanBody = sanitizeGeneratedText(validated.body);
+    verifyDunningDraftGrounding(cleanSubject, cleanBody, summary);
 
     return {
       draft: {
         ...fallback,
         mode: "ai",
         engine: `${provider}:${raw.model}`,
-        subject: sanitizeGeneratedText(validated.subject),
-        body: sanitizeGeneratedText(validated.body),
+        subject: cleanSubject,
+        body: cleanBody,
       },
       fallbackUsed: false,
       fallbackReason: null,

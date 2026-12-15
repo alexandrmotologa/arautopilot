@@ -49,6 +49,7 @@ export function createSeedState(): ArWorkspaceState {
         unappliedCreditCents: 0,
         holdOverride: null,
         controllerSignoff: null,
+        amCoapproval: null,
         latestDunningDraft: null,
       },
       {
@@ -68,6 +69,7 @@ export function createSeedState(): ArWorkspaceState {
         unappliedCreditCents: 0,
         holdOverride: null,
         controllerSignoff: null,
+        amCoapproval: null,
         latestDunningDraft: null,
       },
       {
@@ -88,6 +90,7 @@ export function createSeedState(): ArWorkspaceState {
         unappliedCreditCents: 0,
         holdOverride: null,
         controllerSignoff: null,
+        amCoapproval: null,
         latestDunningDraft: null,
       },
       {
@@ -107,6 +110,7 @@ export function createSeedState(): ArWorkspaceState {
         unappliedCreditCents: 0,
         holdOverride: null,
         controllerSignoff: null,
+        amCoapproval: null,
         latestDunningDraft: null,
       },
       {
@@ -126,6 +130,7 @@ export function createSeedState(): ArWorkspaceState {
         unappliedCreditCents: 0,
         holdOverride: null,
         controllerSignoff: null,
+        amCoapproval: null,
         latestDunningDraft: null,
       },
       {
@@ -145,6 +150,7 @@ export function createSeedState(): ArWorkspaceState {
         unappliedCreditCents: 0,
         holdOverride: null,
         controllerSignoff: null,
+        amCoapproval: null,
         latestDunningDraft: null,
       },
       {
@@ -164,6 +170,7 @@ export function createSeedState(): ArWorkspaceState {
         unappliedCreditCents: 0,
         holdOverride: null,
         controllerSignoff: null,
+        amCoapproval: null,
         latestDunningDraft: null,
       },
       {
@@ -183,6 +190,7 @@ export function createSeedState(): ArWorkspaceState {
         unappliedCreditCents: 0,
         holdOverride: null,
         controllerSignoff: null,
+        amCoapproval: null,
         latestDunningDraft: null,
       },
     ],

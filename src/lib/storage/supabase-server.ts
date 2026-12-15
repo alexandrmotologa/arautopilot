@@ -98,6 +98,7 @@ interface AccountRow {
   unapplied_credit_cents: number | string;
   hold_override: ArAccount["holdOverride"];
   controller_signoff: ArAccount["controllerSignoff"];
+  am_coapproval: ArAccount["amCoapproval"];
   latest_dunning_draft: ArAccount["latestDunningDraft"];
   sort_order: number;
 }
@@ -192,6 +193,7 @@ function toAccountRow(
     unapplied_credit_cents: acc.unappliedCreditCents,
     hold_override: acc.holdOverride,
     controller_signoff: acc.controllerSignoff,
+    am_coapproval: acc.amCoapproval,
     latest_dunning_draft: acc.latestDunningDraft,
     sort_order: sortOrder,
   };
@@ -215,6 +217,7 @@ function fromAccountRow(row: AccountRow): ArAccount {
     unappliedCreditCents: Number(row.unapplied_credit_cents),
     holdOverride: row.hold_override ?? null,
     controllerSignoff: row.controller_signoff ?? null,
+    amCoapproval: row.am_coapproval ?? null,
     latestDunningDraft: row.latest_dunning_draft ?? null,
   };
 }

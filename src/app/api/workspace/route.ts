@@ -49,6 +49,12 @@ const MutationRequestSchema = z.object({
       note: z.string().min(4).max(400),
     }),
     z.object({
+      type: z.literal("am_coapproval"),
+      accountId: z.string().min(1).max(64),
+      actorName: z.string().min(2).max(80),
+      note: z.string().min(4).max(400),
+    }),
+    z.object({
       type: z.literal("update_account_flags"),
       accountId: z.string().min(1).max(64),
       activeP1TicketCount: z.number().int().min(0).max(99),
@@ -92,6 +98,7 @@ const MutationRequestSchema = z.object({
       accounts: z.array(ArAccountSchema).min(1).max(500),
       invoices: z.array(ArInvoiceSchema).min(1).max(2000),
       mode: z.enum(["replace", "append"]),
+      trailing90DayCreditSalesCents: z.number().int().positive().optional(),
       actorName: z.string().max(80).optional(),
     }),
     z.object({

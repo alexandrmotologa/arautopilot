@@ -61,6 +61,9 @@ function CollectionsWorkbench() {
   const [signoffNote, setSignoffNote] = useState(
     "Verified 90+ DPD demand schedule with legal counsel."
   );
+  const [amApprovalNote, setAmApprovalNote] = useState(
+    "Confirmed timing with Account Executive regarding active expansion."
+  );
 
   const filteredAccounts = useMemo(() => {
     return treasury.accountSummaries.filter((s) => {
@@ -121,6 +124,7 @@ function CollectionsWorkbench() {
           accounts: parsed.accounts,
           invoices: parsed.invoices,
           mode: csvMode,
+          trailing90DayCreditSalesCents: parsed.suggestedTrailing90DaySalesCents,
           actorName: "Finance Ops",
         },
         `Ingested ${parsed.invoices.length} invoices`
@@ -209,6 +213,7 @@ function CollectionsWorkbench() {
                   accounts: parsed.accounts,
                   invoices: parsed.invoices,
                   mode: "append",
+                  trailing90DayCreditSalesCents: parsed.suggestedTrailing90DaySalesCents,
                   actorName: "Demo Intake",
                 },
                 "Loaded 3 sample CSV accounts"
@@ -359,9 +364,12 @@ function CollectionsWorkbench() {
                 </div>
               )}
 
-              {selected.overrideInvalidatedByNewP1 && (
+              {(selected.overrideInvalidatedByNewP1 ||
+                selected.overrideInvalidatedByNewDispute) && (
                 <div className="mt-3 rounded-lg border border-[#CA8A04]/45 bg-[#FEF3C7] px-3 py-2 text-xs text-[#854D0E]">
-                  Prior hold override expired automatically because active P1 ticket count increased.
+                  {selected.overrideInvalidatedByNewP1
+                    ? "Prior hold override expired automatically because active P1 ticket count increased."
+                    : "Prior hold override expired automatically because a billing dispute became active."}
                 </div>
               )}
 
@@ -440,6 +448,38 @@ function CollectionsWorkbench() {
                     </span>
                   </button>
 
+                  <button
+                    type="button"
+                    disabled={Boolean(busyLabel)}
+                    onClick={() => {
+                      const nextDispute = !(
+                        selected.account.openLineItemDispute ||
+                        selected.disputedBalanceCents > 0
+                      );
+                      void runMutation(
+                        {
+                          type: "update_account_flags",
+                          accountId: selected.account.id,
+                          activeP1TicketCount: selected.account.activeP1TicketCount,
+                          openLineItemDispute: nextDispute,
+                          disputeSummary: nextDispute
+                            ? "Line-item dispute flagged for Finance review."
+                            : "",
+                          actorName: "Finance Ops",
+                        },
+                        nextDispute
+                          ? "Flagged billing dispute"
+                          : "Resolved billing dispute"
+                      );
+                    }}
+                    className="rounded-md border border-[#D6D3D1] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-[#F5F2EA] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {selected.account.openLineItemDispute ||
+                    selected.disputedBalanceCents > 0
+                      ? "Resolve Dispute"
+                      : "Flag Dispute"}
+                  </button>
+
                   {selected.primarySafetyHold !== "CLEAR_FOR_CADENCE" &&
                     selected.primarySafetyHold !== "CONTROLLER_SIGNOFF_REQUIRED" && (
                       <button
@@ -481,6 +521,42 @@ function CollectionsWorkbench() {
                   Create Installment Plan
                 </Link>
               </div>
+
+              {selected.effectiveGate === "NEEDS_AM_COAPPROVAL" && (
+                <div className="mt-4 rounded-lg border border-[#CA8A04]/45 bg-[#FEF9C3]/70 p-3.5 space-y-2.5">
+                  <p className="text-xs font-semibold text-[#854D0E]">
+                    Active Expansion Account: Account Manager Co-Approval Required
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      aria-label="Account manager co-approval note"
+                      value={amApprovalNote}
+                      onChange={(e) => setAmApprovalNote(e.target.value)}
+                      className="flex-1 min-w-[200px] rounded-md border border-[#78716C] bg-[#FFFFFF] px-3 py-1.5 text-xs text-[#1C1917]"
+                    />
+                    <button
+                      type="button"
+                      disabled={Boolean(busyLabel)}
+                      onClick={() =>
+                        void runMutation(
+                          {
+                            type: "am_coapproval",
+                            accountId: selected.account.id,
+                            actorName: selected.account.accountManager,
+                            note: amApprovalNote,
+                          },
+                          "Recorded AM co-approval"
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#854D0E] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#713F12] whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                      <span>Record AM Co-Approval</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {selected.effectiveGate === "NEEDS_CONTROLLER_SIGNOFF" && (
                 <div className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEE2E2]/60 p-3.5 space-y-2.5">
@@ -659,7 +735,12 @@ function CollectionsWorkbench() {
                       type="button"
                       disabled={
                         Boolean(busyLabel) ||
-                        selected.effectiveGate === "NEEDS_CONTROLLER_SIGNOFF"
+                        selected.effectiveGate === "NEEDS_CONTROLLER_SIGNOFF" ||
+                        selected.effectiveGate === "NEEDS_AM_COAPPROVAL" ||
+                        (selected.effectiveGate === "BLOCKED_BY_HOLD" &&
+                          selected.primarySafetyHold !== "HOLD_ACTIVE_P1_INCIDENT") ||
+                        selected.account.latestDunningDraft.safetyHoldAtGeneration !==
+                          selected.primarySafetyHold
                       }
                       onClick={() =>
                         void runMutation(
@@ -677,7 +758,9 @@ function CollectionsWorkbench() {
                       <span>
                         {selected.primarySafetyHold === "HOLD_ACTIVE_P1_INCIDENT"
                           ? "Send AM Alert"
-                          : "Release to Outbox"}
+                          : selected.effectiveGate === "PARTIAL_UNDISPUTED_ONLY"
+                            ? "Release Undisputed Ask"
+                            : "Release to Outbox"}
                       </span>
                     </button>
                   )}

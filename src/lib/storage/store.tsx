@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { createSeedState } from "../data/seed";
@@ -89,6 +90,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [byokKey, setByokKey] = useState<string>("");
   const [webhookUrl, setWebhookUrl] = useState<string>("");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const mutationLockRef = useRef<boolean>(false);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -181,6 +183,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const runMutation = useCallback(
     async (mutation: WorkspaceMutation, label: string) => {
+      if (mutationLockRef.current) {
+        pushToast("warning", "Another ledger update is still saving.");
+        return;
+      }
+      mutationLockRef.current = true;
       setBusyLabel(label);
       try {
         const optimistic = applyWorkspaceMutation(workspace, mutation);
@@ -212,6 +219,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           err instanceof Error ? err.message : "Operation failed."
         );
       } finally {
+        mutationLockRef.current = false;
         setBusyLabel(null);
       }
     },

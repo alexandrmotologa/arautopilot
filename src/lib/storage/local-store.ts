@@ -52,6 +52,12 @@ export type WorkspaceMutation =
       note: string;
     }
   | {
+      type: "am_coapproval";
+      accountId: string;
+      actorName: string;
+      note: string;
+    }
+  | {
       type: "update_account_flags";
       accountId: string;
       activeP1TicketCount: number;
@@ -95,6 +101,7 @@ export type WorkspaceMutation =
       accounts: ArAccount[];
       invoices: ArInvoice[];
       mode: "replace" | "append";
+      trailing90DayCreditSalesCents?: number;
       actorName?: string;
     }
   | {
@@ -165,6 +172,7 @@ export function applyWorkspaceMutation(
             ...a,
             unappliedCreditCents:
               a.unappliedCreditCents + result.unappliedSurplusCents,
+            latestDunningDraft: null,
           }
         : a
     );
@@ -209,6 +217,7 @@ export function applyWorkspaceMutation(
               p1CountAtOverride: a.activeP1TicketCount,
               disputeActiveAtOverride: a.openLineItemDispute,
             },
+            latestDunningDraft: null,
           }
         : a
     );
@@ -233,7 +242,9 @@ export function applyWorkspaceMutation(
     return {
       ...current,
       accounts: current.accounts.map((a) =>
-        a.id === mutation.accountId ? { ...a, holdOverride: null } : a
+        a.id === mutation.accountId
+          ? { ...a, holdOverride: null, latestDunningDraft: null }
+          : a
       ),
       auditLog: prependAudit(current, {
         actor: "FINANCE_CONTROLLER",
@@ -276,10 +287,44 @@ export function applyWorkspaceMutation(
     };
   }
 
+  if (mutation.type === "am_coapproval") {
+    const account = current.accounts.find((a) => a.id === mutation.accountId);
+    if (!account) throw new Error("Account not found.");
+    const actorName = mutation.actorName.trim() || account.accountManager;
+    const note = mutation.note.trim();
+    if (note.length < 4) {
+      throw new Error("Account Manager co-approval note is required.");
+    }
+
+    return {
+      ...current,
+      accounts: current.accounts.map((a) =>
+        a.id === mutation.accountId
+          ? {
+              ...a,
+              amCoapproval: {
+                approvedBy: actorName,
+                approvedAt: nowIso(),
+                note,
+              },
+              latestDunningDraft: null,
+            }
+          : a
+      ),
+      auditLog: prependAudit(current, {
+        actor: "ACCOUNT_MANAGER",
+        actorName,
+        action: "AM_COAPPROVAL_GRANTED",
+        summary: `Account Manager co-approved collections tone for ${account.companyName}: ${note}`,
+      }),
+    };
+  }
+
   if (mutation.type === "update_account_flags") {
     const account = current.accounts.find((a) => a.id === mutation.accountId);
     if (!account) throw new Error("Account not found.");
     const nextP1 = Math.max(0, Math.min(99, Math.round(mutation.activeP1TicketCount)));
+    const clearingDispute = !mutation.openLineItemDispute;
 
     return {
       ...current,
@@ -295,13 +340,22 @@ export function applyWorkspaceMutation(
                     ? []
                     : a.p1TicketRefs.slice(0, nextP1),
               openLineItemDispute: mutation.openLineItemDispute,
-              disputeSummary:
-                mutation.disputeSummary !== undefined
+              disputeSummary: clearingDispute
+                ? ""
+                : mutation.disputeSummary !== undefined
                   ? mutation.disputeSummary
                   : a.disputeSummary,
+              latestDunningDraft: null,
             }
           : a
       ),
+      invoices: clearingDispute
+        ? current.invoices.map((inv) =>
+            inv.accountId === mutation.accountId
+              ? { ...inv, disputedAmountCents: 0 }
+              : inv
+          )
+        : current.invoices,
       auditLog: prependAudit(current, {
         actor: "ACCOUNT_MANAGER",
         actorName: mutation.actorName?.trim() || "Account Ops",
@@ -348,10 +402,28 @@ export function applyWorkspaceMutation(
         "Controller sign-off is required before releasing a 90+ DPD escalation notice."
       );
     }
+    if (summary.effectiveGate === "NEEDS_AM_COAPPROVAL") {
+      throw new Error(
+        "Account Manager co-approval is required before releasing notice on an active expansion account."
+      );
+    }
+    if (
+      summary.effectiveGate === "BLOCKED_BY_HOLD" &&
+      summary.primarySafetyHold !== "HOLD_ACTIVE_P1_INCIDENT"
+    ) {
+      throw new Error(
+        "Entire open balance is under billing dispute hold. Resolve the dispute or override the hold first."
+      );
+    }
 
     const draft = account.latestDunningDraft;
     if (!draft) {
       throw new Error("Generate a tone-calibrated notice draft before releasing.");
+    }
+    if (draft.safetyHoldAtGeneration !== summary.primarySafetyHold) {
+      throw new Error(
+        "Account hold state changed since draft creation. Regenerate the notice draft first."
+      );
     }
 
     const releasedAt = nowIso();
@@ -514,16 +586,18 @@ export function applyWorkspaceMutation(
     if (!tranche) throw new Error("Tranche not found.");
     if (tranche.paid) return current;
 
-    const updatedPlans = current.installmentPlans.map((p) =>
-      p.id === mutation.planId
-        ? {
-            ...p,
-            tranches: p.tranches.map((t) =>
-              t.index === mutation.trancheIndex ? { ...t, paid: true } : t
-            ),
-          }
-        : p
-    );
+    const updatedPlans = current.installmentPlans.map((p) => {
+      if (p.id !== mutation.planId) return p;
+      const nextTranches = p.tranches.map((t) =>
+        t.index === mutation.trancheIndex ? { ...t, paid: true } : t
+      );
+      const allPaid = nextTranches.every((t) => t.paid);
+      return {
+        ...p,
+        tranches: nextTranches,
+        status: allPaid ? ("COMPLETED" as const) : p.status,
+      };
+    });
 
     const wireRes = applyBankWireToAccount({
       wireId: makeId("wire"),
@@ -550,27 +624,43 @@ export function applyWorkspaceMutation(
   }
 
   if (mutation.type === "ingest_csv_batch") {
-    const nextAccounts =
-      mutation.mode === "replace"
-        ? mutation.accounts
-        : [
-            ...current.accounts.filter(
-              (existing) => !mutation.accounts.some((n) => n.id === existing.id)
-            ),
-            ...mutation.accounts,
-          ];
-    const nextInvoices =
-      mutation.mode === "replace"
-        ? mutation.invoices
-        : [
-            ...current.invoices.filter(
-              (existing) => !mutation.invoices.some((n) => n.id === existing.id)
-            ),
-            ...mutation.invoices,
-          ];
+    const accountById = new Map(current.accounts.map((a) => [a.id, a]));
+    if (mutation.mode === "replace") {
+      accountById.clear();
+    }
+    for (const acc of mutation.accounts) {
+      const prev = accountById.get(acc.id);
+      accountById.set(acc.id, prev ? { ...prev, ...acc } : acc);
+    }
+
+    const invoiceByKey = new Map<string, ArInvoice>();
+    if (mutation.mode === "append") {
+      for (const inv of current.invoices) {
+        invoiceByKey.set(
+          `${inv.accountId}::${inv.invoiceNumber.toUpperCase()}`,
+          inv
+        );
+      }
+    }
+    for (const inv of mutation.invoices) {
+      invoiceByKey.set(
+        `${inv.accountId}::${inv.invoiceNumber.toUpperCase()}`,
+        inv
+      );
+    }
+
+    const nextAccounts = Array.from(accountById.values());
+    const nextInvoices = Array.from(invoiceByKey.values());
+    const nextTrailingSales =
+      mutation.mode === "replace" &&
+      mutation.trailing90DayCreditSalesCents &&
+      mutation.trailing90DayCreditSalesCents > 0
+        ? mutation.trailing90DayCreditSalesCents
+        : current.trailing90DayCreditSalesCents;
 
     return {
       ...current,
+      trailing90DayCreditSalesCents: nextTrailingSales,
       accounts: nextAccounts,
       invoices: nextInvoices,
       wires: mutation.mode === "replace" ? [] : current.wires,

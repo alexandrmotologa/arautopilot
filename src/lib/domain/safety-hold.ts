@@ -39,8 +39,18 @@ export interface EvaluatedAccountSummary {
   primarySafetyHold: SafetyHoldCode;
   isOverrideActive: boolean;
   overrideInvalidatedByNewP1: boolean;
-  effectiveGate: "BLOCKED_BY_HOLD" | "NEEDS_CONTROLLER_SIGNOFF" | "NEEDS_AM_COAPPROVAL" | "READY_TO_RELEASE" | "SETTLED";
-  releaseAudience: "CUSTOMER_BILLING" | "ACCOUNT_MANAGER_INTERNAL" | "CONTROLLER_ESCALATION";
+  overrideInvalidatedByNewDispute: boolean;
+  effectiveGate:
+    | "BLOCKED_BY_HOLD"
+    | "PARTIAL_UNDISPUTED_ONLY"
+    | "NEEDS_CONTROLLER_SIGNOFF"
+    | "NEEDS_AM_COAPPROVAL"
+    | "READY_TO_RELEASE"
+    | "SETTLED";
+  releaseAudience:
+    | "CUSTOMER_BILLING"
+    | "ACCOUNT_MANAGER_INTERNAL"
+    | "CONTROLLER_ESCALATION";
   requestableBalanceCents: number;
 }
 
@@ -106,7 +116,14 @@ export function evaluateAccountSafetyHold(
   const overrideInvalidatedByNewP1 = Boolean(
     override && account.activeP1TicketCount > override.p1CountAtOverride
   );
-  const isOverrideActive = Boolean(override && !overrideInvalidatedByNewP1);
+  const overrideInvalidatedByNewDispute = Boolean(
+    override && hasDispute && !override.disputeActiveAtOverride
+  );
+  const isOverrideActive = Boolean(
+    override &&
+      !overrideInvalidatedByNewP1 &&
+      !overrideInvalidatedByNewDispute
+  );
 
   let primarySafetyHold = rawPrimaryHold;
   if (isOverrideActive && rawPrimaryHold !== "CONTROLLER_SIGNOFF_REQUIRED") {
@@ -114,15 +131,27 @@ export function evaluateAccountSafetyHold(
   }
 
   const hasControllerSignoff = Boolean(account.controllerSignoff);
+  const hasAmCoapproval = Boolean(account.amCoapproval);
+
+  if (
+    primarySafetyHold === "SOFT_AM_HANDOFF" &&
+    hasAmCoapproval
+  ) {
+    primarySafetyHold = needsLegalSignoff && !hasControllerSignoff
+      ? "CONTROLLER_SIGNOFF_REQUIRED"
+      : "CLEAR_FOR_CADENCE";
+  }
 
   let effectiveGate: EvaluatedAccountSummary["effectiveGate"] = "READY_TO_RELEASE";
   if (openBalanceCents <= 0) {
     effectiveGate = "SETTLED";
-  } else if (
-    primarySafetyHold === "HOLD_ACTIVE_P1_INCIDENT" ||
-    primarySafetyHold === "HOLD_BILLING_DISPUTE"
-  ) {
+  } else if (primarySafetyHold === "HOLD_ACTIVE_P1_INCIDENT") {
     effectiveGate = "BLOCKED_BY_HOLD";
+  } else if (primarySafetyHold === "HOLD_BILLING_DISPUTE") {
+    effectiveGate =
+      undisputedBalanceCents > 0
+        ? "PARTIAL_UNDISPUTED_ONLY"
+        : "BLOCKED_BY_HOLD";
   } else if (primarySafetyHold === "SOFT_AM_HANDOFF") {
     effectiveGate = "NEEDS_AM_COAPPROVAL";
   } else if (
@@ -162,6 +191,7 @@ export function evaluateAccountSafetyHold(
     primarySafetyHold,
     isOverrideActive,
     overrideInvalidatedByNewP1,
+    overrideInvalidatedByNewDispute,
     effectiveGate,
     releaseAudience,
     requestableBalanceCents,

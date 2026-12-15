@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, Save } from "lucide-react";
+import { Download, RotateCcw, Save } from "lucide-react";
+import { DEFAULT_COLLECTIONS_POLICY } from "@/lib/data/seed";
 import { exportReconciledAgingCsv } from "@/lib/domain/csv";
 import { useWorkspace } from "@/lib/storage/store";
 import { CollectionsPolicy } from "@/lib/storage/types";
@@ -20,6 +21,7 @@ export default function PoliciesPage() {
   const trailingSalesUsd =
     draftSalesUsd ??
     (workspace.trailing90DayCreditSalesCents / 100).toFixed(0);
+  const hasUnsavedChanges = draftPolicy !== null || draftSalesUsd !== null;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +55,20 @@ export default function PoliciesPage() {
     setDraftSalesUsd(null);
   };
 
+  const handleResetDefaults = async () => {
+    setDraftPolicy(null);
+    setDraftSalesUsd(null);
+    await runMutation(
+      {
+        type: "update_policy",
+        policy: DEFAULT_COLLECTIONS_POLICY,
+        trailing90DayCreditSalesCents: 68_500_000,
+        actorName: "Treasury Controller",
+      },
+      "Restored default collections policy"
+    );
+  };
+
   const handleExportCsv = () => {
     const csv = exportReconciledAgingCsv(
       treasury.accountSummaries,
@@ -74,18 +90,25 @@ export default function PoliciesPage() {
             Dunning Cadences, Risk Weights &amp; Exports
           </h1>
           <p className="mt-1 text-sm text-[#57534E]">
-            Configure aging bucket cutoffs, weighted cashflow probabilities, safety-hold gates, and reconciled CSV exports.
+            Configure aging bucket cutoffs, weighted cashflow probabilities, safety-hold gates, and reconciled CSV exports (As of {workspace.asOfDate}).
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex items-center gap-1.5 rounded-md bg-[#047857] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#065F46] whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-          <span>Export Reconciled CSV</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {hasUnsavedChanges && (
+            <span className="inline-flex items-center rounded border border-[#CA8A04]/45 bg-[#FEF3C7] px-2.5 py-1.5 text-xs font-semibold text-[#854D0E] whitespace-nowrap shrink-0">
+              Unsaved Changes
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#047857] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#065F46] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+            <span>Export Reconciled CSV</span>
+          </button>
+        </div>
       </div>
 
       <form
@@ -173,7 +196,7 @@ export default function PoliciesPage() {
               step={500}
               value={trailingSalesUsd}
               onChange={(e) => setDraftSalesUsd(e.target.value)}
-              className="mt-1 w-full rounded-md border border-[#D6D3D1] bg-[#FCFBF7] px-3 py-2 text-sm font-mono-tabular text-[#1C1917]"
+              className="mt-1 w-full rounded-md border border-[#78716C] bg-[#FCFBF7] px-3 py-2 text-sm font-mono-tabular text-[#1C1917]"
             />
           </div>
 
@@ -227,7 +250,7 @@ export default function PoliciesPage() {
 
         <section className="lg:col-span-6 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-5 space-y-4">
           <h2 className="font-display text-base font-bold text-[#1C1917] border-b border-[#E7E5E4] pb-3">
-            Collection Probability Weights (0.01 to 1.00)
+            Collection Probability Weights (0.05 to 1.00)
           </h2>
 
           <div className="grid grid-cols-2 gap-3">
@@ -270,7 +293,32 @@ export default function PoliciesPage() {
             ))}
           </div>
 
-          <div className="flex justify-end border-t border-[#E7E5E4] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5E4] pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={Boolean(busyLabel)}
+                onClick={() => void handleResetDefaults()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#D6D3D1] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F5F2EA] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                <span>Restore Defaults</span>
+              </button>
+
+              {hasUnsavedChanges && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftPolicy(null);
+                    setDraftSalesUsd(null);
+                  }}
+                  className="rounded-md border border-[#D6D3D1] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#57534E] hover:bg-[#F5F2EA] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Discard
+                </button>
+              )}
+            </div>
+
             <button
               type="submit"
               disabled={Boolean(busyLabel)}

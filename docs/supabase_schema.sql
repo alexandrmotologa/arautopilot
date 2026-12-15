@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS public.arautopilot_accounts (
   unapplied_credit_cents bigint NOT NULL DEFAULT 0,
   hold_override jsonb,
   controller_signoff jsonb,
+  am_coapproval jsonb,
   latest_dunning_draft jsonb,
   sort_order int NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT now(),

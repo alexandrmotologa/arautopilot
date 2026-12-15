@@ -73,6 +73,10 @@ export function GateBadge({
       label: "Dunning Paused",
       className: "border-[#CA8A04]/45 bg-[#FEF3C7] text-[#854D0E]",
     },
+    PARTIAL_UNDISPUTED_ONLY: {
+      label: "Undisputed Only",
+      className: "border-[#D97706]/45 bg-[#FFEDD5] text-[#9A3412]",
+    },
     NEEDS_CONTROLLER_SIGNOFF: {
       label: "Needs Controller Sign-Off",
       className: "border-[#991B1B]/35 bg-[#FEE2E2] text-[#991B1B]",

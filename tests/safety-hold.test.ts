@@ -49,10 +49,34 @@ describe("context-aware safety-hold engine", () => {
 
     const summary = evaluateAccountSafetyHold(vanguard, invs, state.policy);
     expect(summary.primarySafetyHold).toBe("HOLD_BILLING_DISPUTE");
+    expect(summary.effectiveGate).toBe("PARTIAL_UNDISPUTED_ONLY");
     expect(summary.openBalanceCents).toBe(4_200_000);
     expect(summary.disputedBalanceCents).toBe(1_450_000);
     expect(summary.undisputedBalanceCents).toBe(2_750_000);
     expect(summary.requestableBalanceCents).toBe(2_750_000);
+  });
+
+  it("re-engages safety hold when a new billing dispute opens after override", () => {
+    const state = createSeedState();
+    const cobalt = {
+      ...state.accounts.find((a) => a.id === "acc-cobalt")!,
+      openLineItemDispute: true,
+      holdOverride: {
+        overriddenBy: "Controller",
+        overriddenAt: "2026-12-14T10:00:00.000Z",
+        reason: "Cleared earlier P1 outage flag",
+        p1CountAtOverride: 0,
+        disputeActiveAtOverride: false,
+      },
+    };
+    const invs = state.invoices
+      .filter((i) => i.accountId === cobalt.id)
+      .map((i) => evaluateInvoice(i, state.asOfDate, state.policy));
+
+    const summary = evaluateAccountSafetyHold(cobalt, invs, state.policy);
+    expect(summary.overrideInvalidatedByNewDispute).toBe(true);
+    expect(summary.isOverrideActive).toBe(false);
+    expect(summary.primarySafetyHold).toBe("HOLD_BILLING_DISPUTE");
   });
 
   it("requires explicit Controller sign-off on 90+ DPD legal escalation", () => {

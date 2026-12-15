@@ -5,6 +5,7 @@ import {
   parseArLedgerCsv,
 } from "../src/lib/domain/csv";
 import { createSeedState } from "../src/lib/data/seed";
+import { verifyDunningDraftGrounding } from "../src/lib/ai/client";
 import { evaluateWorkspaceTreasury } from "../src/lib/domain/dso";
 import { assertSafeOutboundUrl } from "../src/lib/utils/security";
 
@@ -60,5 +61,28 @@ describe("CSV ingestion, formula escaping, and anti-SSRF guardrails", () => {
       { skipDnsLookup: true }
     );
     expect(ok.hostname).toBe("hooks.slack.com");
+  });
+
+  it("rejects hallucinated invoice references in LLM dunning output", () => {
+    const state = createSeedState();
+    const summary = evaluateWorkspaceTreasury(state).accountSummaries.find(
+      (s) => s.account.id === "acc-northstar"
+    )!;
+
+    expect(() =>
+      verifyDunningDraftGrounding(
+        "Follow-up on INV-99999",
+        "Please pay INV-99999 for Northstar Logistics Cloud.",
+        summary
+      )
+    ).toThrow(/unrecognized invoice/);
+
+    expect(() =>
+      verifyDunningDraftGrounding(
+        "Internal AM Alert: Northstar Logistics Cloud (P1-4418)",
+        "Marcus Vance, customer dunning is paused for INV-2026-1041 while P1-4418 is active.",
+        summary
+      )
+    ).not.toThrow();
   });
 });

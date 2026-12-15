@@ -48,6 +48,13 @@ export const ControllerSignoffSchema = z.object({
 });
 export type ControllerSignoff = z.infer<typeof ControllerSignoffSchema>;
 
+export const AmCoapprovalSchema = z.object({
+  approvedBy: z.string().min(2).max(80),
+  approvedAt: z.string().min(10).max(40),
+  note: z.string().min(4).max(400),
+});
+export type AmCoapproval = z.infer<typeof AmCoapprovalSchema>;
+
 export const DunningDraftSchema = z.object({
   id: z.string().min(1).max(64),
   generatedAt: z.string().min(10).max(40),
@@ -96,6 +103,7 @@ export const ArAccountSchema = z.object({
   unappliedCreditCents: z.number().int().min(0).default(0),
   holdOverride: HoldOverrideSchema.nullable().default(null),
   controllerSignoff: ControllerSignoffSchema.nullable().default(null),
+  amCoapproval: AmCoapprovalSchema.nullable().default(null),
   latestDunningDraft: DunningDraftSchema.nullable().default(null),
 });
 export type ArAccount = z.infer<typeof ArAccountSchema>;
@@ -138,7 +146,7 @@ export const InstallmentPlanSchema = z.object({
   cadenceDays: z.number().int().min(7).max(45),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   tranches: z.array(InstallmentTrancheSchema).min(2).max(4),
-  status: z.enum(["PROPOSED", "APPROVED"]),
+  status: z.enum(["PROPOSED", "APPROVED", "COMPLETED"]),
   approvedBy: z.string().nullable().default(null),
   approvedAt: z.string().nullable().default(null),
   createdAt: z.string().min(10).max(40),
