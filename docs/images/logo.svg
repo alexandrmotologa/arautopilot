@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="squircle-clip">
+      <rect x="24" y="24" width="976" height="976" rx="220" />
+    </clipPath>
+
+    <linearGradient id="emerald-facet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+
+    <linearGradient id="brass-optics" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#ca8a04" />
+    </linearGradient>
+
+    <linearGradient id="obsidian-base" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+
+    <filter id="subtle-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#1c1917" flood-opacity="0.14" />
+    </filter>
+  </defs>
+
+  <!-- Luxury White Squircle Container -->
+  <rect x="24" y="24" width="976" height="976" rx="220" fill="#ffffff" stroke="#e2e8f0" stroke-width="6" />
+
+  <g clip-path="url(#squircle-clip)">
+    <g transform="translate(512, 512)" filter="url(#subtle-shadow)">
+
+      <!-- Hexagonal Architectural Gateway -->
+      <polygon
+        points="0,-390 338,-195 338,195 0,390 -338,195 -338,-195"
+        fill="none"
+        stroke="#0f172a"
+        stroke-width="40"
+        stroke-linejoin="round"
+      />
+      <polygon
+        points="0,-355 307,-177 307,177 0,355 -307,177 -307,-177"
+        fill="none"
+        stroke="#047857"
+        stroke-width="4"
+        opacity="0.45"
+        stroke-dasharray="16, 12"
+      />
+
+      <!-- 100% Watertight Solid Base Silhouette (Treasury Lynx) -->
+      <path
+        d="M 0,-165
+           L 78,-155
+           L 164,-258
+           L 178,-302
+           L 194,-242
+           L 222,-116
+           L 262,-20
+           L 230,72
+           L 168,136
+           L 142,216
+           L 0,275
+           L -142,216
+           L -168,136
+           L -230,72
+           L -262,-20
+           L -222,-116
+           L -194,-242
+           L -178,-302
+           L -164,-258
+           L -78,-155 Z"
+        fill="url(#obsidian-base)"
+      />
+
+      <!-- Ear Tufts (Left & Right) -->
+      <polygon points="-178,-302 -164,-258 -194,-242" fill="#047857" />
+      <polygon points="178,-302 164,-258 194,-242" fill="#047857" />
+
+      <!-- Outer Ear Armor Facets -->
+      <polygon points="-164,-258 -78,-155 -158,-118 -194,-242" fill="#334155" />
+      <polygon points="164,-258 78,-155 158,-118 194,-242" fill="#1e293b" />
+
+      <!-- Inner Ear Emerald Triangles -->
+      <polygon points="-158,-228 -102,-154 -152,-132" fill="url(#emerald-facet)" />
+      <polygon points="158,-228 102,-154 152,-132" fill="url(#emerald-facet)" />
+
+      <!-- Crown & Forehead Facets -->
+      <polygon points="0,-165 -78,-155 0,-75" fill="#334155" />
+      <polygon points="0,-165 78,-155 0,-75" fill="#1e293b" />
+      <polygon points="-78,-155 -158,-118 -96,-48 0,-75" fill="#475569" />
+      <polygon points="78,-155 158,-118 96,-48 0,-75" fill="#334155" />
+
+      <!-- Wide Zygomatic Cheek Ruffs (Lynx Signature) -->
+      <polygon points="-158,-118 -225,-120 -262,-22 -170,12" fill="#1e293b" />
+      <polygon points="158,-118 225,-120 262,-22 170,12" fill="#0f172a" />
+      <polygon points="-262,-22 -230,72 -168,136 -138,52 -170,12" fill="#334155" />
+      <polygon points="262,-22 230,72 168,136 138,52 170,12" fill="#1e293b" />
+
+      <!-- Lateral Facial Markings (Integrated Polygons, Zero Strokes) -->
+      <polygon points="-158,-118 -170,12 -118,-10 -96,-48" fill="#475569" />
+      <polygon points="158,-118 170,12 118,-10 96,-48" fill="#334155" />
+
+      <!-- Brow Sockets -->
+      <polygon points="-96,-54 0,-75 -28,-22 -122,-12" fill="#1e293b" />
+      <polygon points="96,-54 0,-75 28,-22 122,-12" fill="#0f172a" />
+
+      <!-- Almond Predatory Brass Optics (Alert Upward Cant) -->
+      <polygon points="-130,-22 -64,-42 -42,-8 -104,6" fill="url(#brass-optics)" />
+      <polygon points="130,-22 64,-42 42,-8 104,6" fill="url(#brass-optics)" />
+      <!-- Vertical Slit Pupils -->
+      <polygon points="-86,-34 -78,-36 -78,-4 -86,-2" fill="#0b0f19" />
+      <polygon points="86,-34 78,-36 78,-4 86,-2" fill="#0b0f19" />
+
+      <!-- Nasal Bridge -->
+      <polygon points="0,-75 -28,-20 0,34 28,-20" fill="#475569" />
+      <polygon points="0,-75 28,-20 0,34" fill="#334155" />
+
+      <!-- Lateral Muzzle Pads (Silver-Slate, Horizontal Spread) -->
+      <polygon points="-118,-10 -28,-20 0,34 -74,64 -138,52" fill="#64748b" />
+      <polygon points="118,-10 28,-20 0,34 74,64 138,52" fill="#475569" />
+      <polygon points="-74,64 0,34 0,88 -54,96" fill="#94a3b8" />
+      <polygon points="74,64 0,34 0,88 54,96" fill="#64748b" />
+
+      <!-- Compact Geometric Nose & Chin -->
+      <polygon points="-24,34 24,34 0,60" fill="#0f172a" />
+      <polygon points="-54,96 0,88 54,96 0,136" fill="#1e293b" />
+
+      <!-- Treasury Emerald Chest Crest -->
+      <polygon points="-138,52 -54,96 0,136 -82,190 -168,136" fill="#1e293b" />
+      <polygon points="138,52 54,96 0,136 82,190 168,136" fill="#0f172a" />
+      <polygon points="0,136 -82,190 -142,216 0,275" fill="url(#emerald-facet)" />
+      <polygon points="0,136 82,190 142,216 0,275" fill="#047857" />
+      <polygon points="0,164 -44,205 0,248 44,205" fill="#fbbf24" opacity="0.9" />
+    </g>
+  </g>
+</svg>

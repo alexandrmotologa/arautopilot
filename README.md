@@ -1,10 +1,23 @@
+<p align="center">
+  <img src="docs/images/logo.png?raw=true" alt="ARAutopilot Treasury Lynx Logo" width="130" style="border-radius: 24px;" />
+</p>
+
 <h1 align="center">ARAutopilot</h1>
 
 <p align="center">
-  B2B accounts receivable aging triage, partial bank wire reconciliation, P1-incident safety holds, DSO cashflow forecasting, and Finance-gated collections workflows.
+  B2B accounts receivable aging triage, partial bank wire reconciliation, P1-incident safety holds, 30/60-day DSO cashflow forecasting, and Finance-gated collections workflows.
 </p>
 
 <p align="center">
+  <a href="https://arautopilot.vercel.app"><img src="https://img.shields.io/badge/demo-live-047857?style=flat-square" alt="Live Demo" /></a>
+  <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js-16-1c1917?style=flat-square" alt="Next.js 16" /></a>
+  <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.8-047857?style=flat-square" alt="TypeScript 5.8" /></a>
+  <a href="https://vitest.dev"><img src="https://img.shields.io/badge/Vitest-19%20passed-047857?style=flat-square" alt="Vitest 19 Passed" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-57534e?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<p align="center">
+  <a href="https://arautopilot.vercel.app">Live App</a> &bull;
   <a href="docs/ARCHITECTURE.md">Architecture</a> &bull;
   <a href="docs/COLLECTIONS_LOGIC.md">Collections Logic</a> &bull;
   <a href="docs/supabase_schema.sql">Supabase Schema</a> &bull;
@@ -12,16 +25,30 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
+<p align="center">
+  <img src="docs/images/arautopilot_demo.gif?raw=true" alt="ARAutopilot End-to-End Walkthrough" width="860" />
+</p>
+
 ## Overview
 
-Finance and RevOps teams lose working capital when overdue customer invoices sit unmonitored in spreadsheets, and lose enterprise trust when automated dunning sends aggressive legal notices to accounts experiencing active P1 outages or open billing disputes.
+Finance and RevOps teams leak working capital when overdue customer invoices sit unmonitored in spreadsheets, and lose enterprise trust when automated dunning sends legal warnings to accounts experiencing active P1 outages or open billing disputes.
 
-`arautopilot` models incoming customer collections using integer-cent deterministic accounting and context-aware safety gates:
+`arautopilot` runs incoming customer collections on integer-cent deterministic accounting and context-aware safety gates:
 
-1. **AR aging and partial wire reconciliation**: Computes UTC calendar days past due (`CURRENT`, `1-30`, `31-60`, `61-90`, `90+`), matches incoming bank remittances by invoice reference first and oldest-due-date FIFO second, and tracks unapplied wire surpluses without negative balances.
-2. **P1-incident and dispute safety holds**: Blocks automated customer dunning whenever an account has unresolved P1 support tickets (`HOLD_ACTIVE_P1_INCIDENT`), isolates disputed invoice lines from undisputed balances (`HOLD_BILLING_DISPUTE`), flags large active expansion deals (`SOFT_AM_HANDOFF`), and gates 90+ DPD escalation behind explicit Finance Controller sign-off.
-3. **30/60-day weighted cashflow runway and DSO simulator**: Projects probability-weighted collections across `Days 1-15`, `16-30`, `31-45`, and `46-60` alongside contracted 2-to-4 tranche installment schedules, calculating exact DSO improvement and generating A4 printable payment-plan agreements.
-4. **Tone-calibrated dunning and Finance approval gates**: Drafts follow-up notices using server or session-only BYOK LLM providers (Gemini, OpenAI, Anthropic) with Zod schema validation and instant deterministic templates when no key is configured or rate limits apply.
+1. **AR aging and partial wire reconciliation**: Computes UTC calendar days past due (`CURRENT`, `1-30`, `31-60`, `61-90`, `90+`), matches incoming bank remittances by exact invoice reference first and oldest-due-date FIFO second, and tracks unapplied wire surpluses without negative balances.
+2. **P1-incident and dispute safety holds**: Pauses automated customer dunning whenever an account has unresolved P1 support tickets (`HOLD_ACTIVE_P1_INCIDENT`), isolates disputed invoice lines from undisputed balances (`HOLD_BILLING_DISPUTE` / `PARTIAL_UNDISPUTED_ONLY`), requires Account Manager co-approval on large active expansion deals (`SOFT_AM_HANDOFF`), and gates 90+ DPD escalation behind explicit Finance Controller sign-off.
+3. **30/60-day weighted cashflow runway and DSO simulator**: Projects probability-weighted collections across `Days 1-15`, `16-30`, `31-45`, and `46-60` alongside contracted 2-to-4 tranche installment schedules, calculates real-time DSO improvement, and exports A4 printable payment-plan agreements.
+4. **Tone-calibrated dunning with deterministic fallback**: Drafts follow-up notices using server or session-only BYOK LLM providers (Gemini, OpenAI, Anthropic) with Zod schema validation, invoice-reference grounding checks, and deterministic collections templates when no key is configured or rate limits apply.
+
+## Screenshots
+
+| Treasury Command Center | Collections &amp; P1 Safety Holds |
+|---|---|
+| <img src="docs/images/arautopilot_command_center.png?raw=true" alt="ARAutopilot Command Center" width="440" /> | <img src="docs/images/arautopilot_collections_p1_hold.png?raw=true" alt="ARAutopilot Collections Ledger and P1 Holds" width="440" /> |
+
+| Installment Planner &amp; DSO Simulator | Policies &amp; Mobile View |
+|---|---|
+| <img src="docs/images/arautopilot_forecast_installments.png?raw=true" alt="ARAutopilot Installment Planner" width="440" /> | <img src="docs/images/arautopilot_policies.png?raw=true" alt="ARAutopilot Policies" width="290" /> <img src="docs/images/arautopilot_mobile.png?raw=true" alt="ARAutopilot Mobile View" width="140" /> |
 
 ## Ecosystem Positioning (0% Overlap)
 
@@ -56,7 +83,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. All core calculations, CSV uploads, partial wire reconciliation, installment scheduling, and deterministic dunning templates work locally with `localStorage` even without Supabase or external LLM keys.
+Open `http://localhost:3000`. All calculations, CSV uploads, partial wire reconciliation, installment scheduling, and deterministic dunning templates work locally with `localStorage` even without Supabase or external LLM keys.
 
 ### Environment Variables
 
